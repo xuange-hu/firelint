@@ -64,7 +64,9 @@ def _line_iter(text: str):
 def _parse_iptables_args(tokens: list[str]) -> dict:
     """Parse the match/target part of one iptables rule, or raise ValueError."""
     fields: dict = {}
+    negated: set[str] = set()
     i = 0
+    negate_next = False
 
     def need() -> str:
         nonlocal i
@@ -75,23 +77,34 @@ def _parse_iptables_args(tokens: list[str]) -> dict:
 
     while i < len(tokens):
         token = tokens[i]
-        if token in ("!",):
+        # iptables' '!' inverts the *next* match expression. Dropping the token
+        # silently turns "everything except 10/8" into "only 10/8", which
+        # inverts every reachability conclusion built on the rule.
+        if token in ("!", "--not"):
+            negate_next = True
             i += 1
             continue
         if token in ("-p", "--protocol"):
             fields["proto"] = need().lower()
+            base = "proto"
         elif token in ("-s", "--source"):
             fields["src"] = _norm_addr(need())
+            base = "src"
         elif token in ("-d", "--destination"):
             fields["dst"] = _norm_addr(need())
+            base = "dst"
         elif token in ("--sport", "--source-port", "--sports"):
             fields["sport"] = _norm_ports(need())
+            base = "sport"
         elif token in ("--dport", "--destination-port", "--dports"):
             fields["dport"] = _norm_ports(need())
+            base = "dport"
         elif token in ("-i", "--in-interface"):
             fields["in_if"] = need()
+            base = "in_if"
         elif token in ("-o", "--out-interface"):
             fields["out_if"] = need()
+            base = "out_if"
         elif token in ("-m", "--match"):
             module = need().lower()
             if module in ("state", "conntrack"):
@@ -111,8 +124,10 @@ def _parse_iptables_args(tokens: list[str]) -> dict:
             need()
         elif token in ("--src-range",):
             fields["src"] = need()
+            base = "src"
         elif token in ("--dst-range",):
             fields["dst"] = need()
+            base = "dst"
         elif token in ("--comment",):
             fields["comment"] = need()
         elif token in ("-c", "--set-counters"):
@@ -122,8 +137,15 @@ def _parse_iptables_args(tokens: list[str]) -> dict:
             # Unknown flag: consume one value when one is plausible so a
             # following real flag is not swallowed as that value.
             i += 1
+        else:
+            base = ""
+        if negate_next and base:
+            negated.add(base)
+            negate_next = False
         i += 1
 
+    if negated:
+        fields["negated"] = sorted(negated)
     if not fields.get("action"):
         raise ValueError("rule has no verdict target")
     return fields
@@ -187,32 +209,50 @@ def parse_iptables(text: str, source: str = "") -> Target:
             try:
                 tokens = shlex.split(stripped)
                 chain_name = tokens[1]
-                fields = _parse_iptables_args(tokens[2:])
+                # '-I CHAIN [rulenum] ...' prepends (or inserts at a position).
+                # Treating it as '-A' put the rule after later ACCEPTs, so a
+                # DROP that actually shadows them read as dead instead of
+                # fatal -- the ordering-dependent FWL203 flipped direction.
+                insert_at: int | None = None
+                rest = tokens[2:]
+                if tokens[0] in ("-I", "-C") and rest and rest[0].isdigit():
+                    insert_at = int(rest[0]) - 1  # iptables rule numbers are 1-based
+                    rest = rest[1:]
+                fields = _parse_iptables_args(rest)
             except (ValueError, IndexError):
                 target.warnings.append((number, offset, raw))
                 continue
-            chain_for(chain_name).rules.append(
-                Rule(
-                    raw=raw,
-                    line=number,
-                    offset=offset,
-                    fmt=IPTABLES,
-                    table=table,
-                    chain=chain_name,
-                    action=fields.get("action", ""),
-                    proto=fields.get("proto", ""),
-                    src=fields.get("src", ""),
-                    dst=fields.get("dst", ""),
-                    sport=fields.get("sport", ""),
-                    dport=fields.get("dport", ""),
-                    in_if=fields.get("in_if", ""),
-                    out_if=fields.get("out_if", ""),
-                    stateful=fields.get("stateful", False),
-                    nat_to=fields.get("nat_to", ""),
-                    comment=fields.get("comment", ""),
-                    ipv6="ip6tables" in os.path.basename(source).lower(),
-                )
+            rule = Rule(
+                raw=raw,
+                line=number,
+                offset=offset,
+                fmt=IPTABLES,
+                table=table,
+                chain=chain_name,
+                action=fields.get("action", ""),
+                proto=fields.get("proto", ""),
+                src=fields.get("src", ""),
+                dst=fields.get("dst", ""),
+                sport=fields.get("sport", ""),
+                dport=fields.get("dport", ""),
+                in_if=fields.get("in_if", ""),
+                out_if=fields.get("out_if", ""),
+                stateful=fields.get("stateful", False),
+                nat_to=fields.get("nat_to", ""),
+                comment=fields.get("comment", ""),
+                ipv6="ip6tables" in os.path.basename(source).lower(),
+                negated=tuple(fields.get("negated", ())),
             )
+            chain = chain_for(chain_name)
+            if insert_at is None:
+                if tokens[0] == "-I":
+                    chain.rules.insert(0, rule)
+                elif tokens[0] == "-C":
+                    pass  # '-C' checks existence; it does not add a rule
+                else:
+                    chain.rules.append(rule)
+            else:
+                chain.rules.insert(max(0, insert_at), rule)
             continue
         target.warnings.append((number, offset, raw))
 

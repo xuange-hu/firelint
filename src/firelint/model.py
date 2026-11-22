@@ -69,6 +69,10 @@ class Rule:
     nat_to: str = ""
     comment: str = ""
     ipv6: bool = False
+    #: Field names whose match is inverted (``! -s 10/8``). A negated match
+    #: excludes a set rather than naming one, so it must not count as a
+    #: constraint when deciding whether a rule is "unconditional".
+    negated: tuple[str, ...] = ()
 
     @property
     def saw(self) -> str:
@@ -80,18 +84,29 @@ class Rule:
 
     @property
     def unconstrained(self) -> bool:
-        """No match expression at all: the rule matches every packet."""
+        """No unscoped match expression: the rule matches (nearly) every packet.
+
+        A *negated* match is not a constraint in this sense: ``! -s 10.0.0.0/8``
+        matches every address outside one /8, which is the widest possible
+        rule wearing the narrowest possible spelling. Counting it as a
+        constraint made an almost-open ACCEPT read as a targeted one, which is
+        how "is SSH reachable?" flipped to "no".
+        """
         return not (
-            self.proto
-            or self.src
-            or self.dst
-            or self.sport
-            or self.dport
-            or self.in_if
-            or self.out_if
+            self._constrained("proto", self.proto)
+            or self._constrained("src", self.src)
+            or self._constrained("dst", self.dst)
+            or self._constrained("sport", self.sport)
+            or self._constrained("dport", self.dport)
+            or self._constrained("in_if", self.in_if)
+            or self._constrained("out_if", self.out_if)
             or self.stateful
             or self.nat_to
         )
+
+    def _constrained(self, field: str, value: str) -> bool:
+        """True only when ``value`` is set *and* the match is not inverted."""
+        return bool(value) and field not in self.negated
 
     @property
     def port_wide(self) -> bool:

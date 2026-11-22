@@ -193,3 +193,58 @@ def test_parse_dispatch_unknown():
     target = parse("nothing recognizable here\n", "x.txt")
     assert target.fmt == "unknown"
     assert len(target.warnings) == 1
+
+
+# --------------------------------------------------------------------------- #
+# '!' negation and '-I' insertion semantics (2026-11-22)
+# --------------------------------------------------------------------------- #
+def test_negated_source_is_not_a_constraint():
+    """``! -s 10/8`` excludes a set; it does not name one.
+
+    Dropping the '!' used to make the widest possible ACCEPT look like the
+    narrowest possible one, which inverted every reachability conclusion.
+    """
+    target = parse_iptables("*filter\n-A INPUT ! -s 10.0.0.0/8 -j ACCEPT\nCOMMIT\n")
+    rule = target.rules[0]
+    assert rule.src == "10.0.0.0/8"
+    assert "src" in rule.negated
+    assert rule.unconstrained is True  # no usable match -> matches every packet
+
+
+def test_negated_dport_keeps_other_constraints():
+    target = parse_iptables(
+        "*filter\n-A INPUT -p tcp ! --dport 22 -j ACCEPT\nCOMMIT\n"
+    )
+    rule = target.rules[0]
+    assert "dport" in rule.negated and rule.dport == "22"
+    assert rule.unconstrained is False  # -p tcp still constrains
+
+
+def test_plain_rule_is_still_constrained():
+    target = parse_iptables("*filter\n-A INPUT -s 10.0.0.0/8 -j ACCEPT\nCOMMIT\n")
+    assert target.rules[0].unconstrained is False
+    assert target.rules[0].negated == ()
+
+
+def test_insert_with_position_goes_to_top():
+    """``-I INPUT 1`` prepends: it shadows every later ACCEPT in the chain."""
+    target = parse_iptables(
+        "*filter\n"
+        "-A INPUT -p tcp --dport 22 -j ACCEPT\n"
+        "-I INPUT 1 -p tcp --dport 22 -j DROP\n"
+        "COMMIT\n",
+        "iptables-save",
+    )
+    assert [r.action for r in target.chains[0].rules] == ["DROP", "ACCEPT"]
+
+
+def test_insert_without_position_prepends():
+    target = parse_iptables(
+        "*filter\n-A INPUT -p tcp --dport 22 -j ACCEPT\n-I INPUT -p udp -j DROP\nCOMMIT\n"
+    )
+    assert [r.action for r in target.chains[0].rules] == ["DROP", "ACCEPT"]
+
+
+def test_check_rule_adds_nothing():
+    target = parse_iptables("*filter\n-A INPUT -j ACCEPT\n-C INPUT -j ACCEPT\nCOMMIT\n")
+    assert len(target.chains[0].rules) == 1
