@@ -80,10 +80,25 @@ def test_scan_sarif_output(bad, capsys):
     assert any(result["level"] == "error" for result in run["results"])
 
 
-def test_scan_missing_file_warns(tmp_path, capsys):
-    assert main(["scan", str(tmp_path / "nope.rules"), "--format", "json"]) == 0
+def test_scan_missing_file_is_input_error(tmp_path, capsys):
+    """A path that never opened is an input error, not a fabricated finding."""
+    missing = str(tmp_path / "nope.rules")
+    assert main(["scan", missing, "--format", "json"]) == 2
+    captured = capsys.readouterr()
+    assert "no readable ruleset" in captured.err
+    assert missing in captured.err
+    assert captured.out == "", "no clean JSON verdict for an unread input"
+
+
+def test_scan_mixed_missing_and_real_still_audits(tmp_path, capsys):
+    """One readable file is enough: the missing sibling must not mask it."""
+    (tmp_path / "bad.rules").write_text(BAD_IPTABLES, encoding="utf-8")
+    assert main([
+        "scan", str(tmp_path / "bad.rules"), str(tmp_path / "gone.rules"),
+        "--format", "json", "--fail-on", "none",
+    ]) == 0
     payload = json.loads(capsys.readouterr().out)
-    assert any(f["rule"] == "FWL109" for f in payload["findings"])
+    assert any(f["rule"] == "FWL101" for f in payload["findings"])
 
 
 def test_scan_directory_discovers_rulesets(tmp_path, capsys):

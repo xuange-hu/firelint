@@ -321,6 +321,10 @@ def _rule_logged(rule: Rule) -> bool:
 
 def pass_lines(target: Target) -> list[Finding]:
     findings: list[Finding] = []
+    if target.fmt == "missing":
+        # The file was never opened. FWL109 would describe a line that does not
+        # exist, so this is an input error, reported by the CLI as exit code 2.
+        return findings
     for chain in target.chains:
         for rule in chain.rules:
             exposed = is_any(rule.src)

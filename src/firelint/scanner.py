@@ -45,6 +45,10 @@ def scan_paths(paths: list[str] | str) -> Report:
     targets: list[Target] = []
     for path in explicit + discovered:
         if not os.path.isfile(path):
+            # A path that does not exist is not a ruleset with a broken line.
+            # Synthesising a "line could not be parsed" finding here made the
+            # tool invent a conclusion about a file that was never read, and
+            # still exit 0. Record it as an input error instead (see Report.ok).
             target = Target(source=path, fmt="missing")
             target.warnings.append((1, 0, f"no such file: {path}"))
             targets.append(target)

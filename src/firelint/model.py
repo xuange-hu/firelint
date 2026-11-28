@@ -260,6 +260,21 @@ class Report:
         limit = SEVERITY_ORDER[threshold]
         return any(SEVERITY_ORDER.get(f.severity, 9) <= limit for f in self.findings)
 
+    @property
+    def audited_targets(self) -> list[Target]:
+        """Targets that were actually read and parsed."""
+        return [t for t in self.targets if t.fmt != "missing"]
+
+    @property
+    def scanned_nothing(self) -> bool:
+        """No input was readable or recognisable.
+
+        "I found nothing" and "I looked at nothing" are different statements.
+        Printing the first when the second happened is how an audit tool turns
+        a typo'd path into a green build.
+        """
+        return not self.audited_targets
+
     def to_dict(self) -> dict:
         return {
             "source": self.source,

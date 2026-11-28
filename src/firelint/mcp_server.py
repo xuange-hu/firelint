@@ -79,6 +79,15 @@ def build_server():
     def firelint_scan(paths: list[str], fail_on: str = "none") -> str:
         """Scan ruleset files or directories; returns findings with evidence."""
         report = scan_paths(paths)
+        if report.scanned_nothing:
+            return json.dumps(
+                {
+                    "error": "no readable ruleset found",
+                    "paths": paths,
+                    "hint": "check the path; a typo'd path is not a clean ruleset",
+                },
+                indent=2,
+            )
         return _summary(report)
 
     @mcp.tool(name="firelint_demo")

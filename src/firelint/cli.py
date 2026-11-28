@@ -66,7 +66,18 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "scan":
-        return _emit(scan_paths(args.paths), args)
+        report = scan_paths(args.paths)
+        if report.scanned_nothing:
+            # Nothing was opened, so "no findings" would be a fabricated clean
+            # bill of health. Treat it as an input error instead of exit 0.
+            missing = ", ".join(t.source for t in report.targets if t.fmt == "missing")
+            sys.stderr.write(
+                "firelint: no readable ruleset found"
+                + (f" (missing: {missing})" if missing else "")
+                + "\n"
+            )
+            return 2
+        return _emit(report, args)
     if args.command == "demo":
         return _emit(run_demo(), args)
     if args.command == "rules":
