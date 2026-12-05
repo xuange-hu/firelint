@@ -53,6 +53,12 @@ def test_fwl102_silent_on_scoped_source():
     assert "FWL102" not in ids(wrap("-A INPUT -p tcp --dport 22 -s 10.0.0.0/8 -j ACCEPT"))
 
 
+def test_fwl102_negated_ssh_is_not_an_ssh_allow():
+    # `! --dport 22` matches SSH on every port except 22; treating it as an
+    # SSH allow produces the exact opposite security conclusion.
+    assert "FWL102" not in ids(wrap("-A INPUT -p tcp ! --dport 22 -j ACCEPT"))
+
+
 # FWL103 ---------------------------------------------------------------
 
 def test_fwl103_fires_on_service_port():

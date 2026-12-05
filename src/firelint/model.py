@@ -111,7 +111,7 @@ class Rule:
     @property
     def port_wide(self) -> bool:
         """tcp/udp rule with no port constraint: every port matches."""
-        return self.proto in ("tcp", "udp") and not self.dport
+        return self.proto in ("tcp", "udp") and (not self.dport or "dport" in self.negated)
 
     @property
     def dport_span(self) -> int:
@@ -130,8 +130,9 @@ class Rule:
         return 1
 
     def dport_matches(self, port: str) -> bool:
-        if not self.dport:
-            return True  # no constraint
+        if not self.dport or "dport" in self.negated:
+            return True  # no positive destination-port constraint
+
         parts = self.dport.replace("-", ":").replace("{", "").replace("}", "").split(",")
         for part in parts:
             part = part.strip()

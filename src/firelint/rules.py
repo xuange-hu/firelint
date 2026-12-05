@@ -352,7 +352,7 @@ def _lines_one(target: Target, rule: Rule, exposed: bool) -> list[Finding]:
     ):
         out.append(_finding(RULES_BY_ID["FWL101"], target.source, rule.line, rule.offset, rule.saw, "unconditional ACCEPT: every protocol and port from anywhere is allowed"))
 
-    if accept and rule.inbound and exposed and rule.dport:
+    if accept and rule.inbound and exposed and rule.dport and "dport" not in rule.negated:
         hit_mgmt = sorted({port for port in MGMT_PORTS if rule.dport_matches(port)})
         wide = rule.dport_span > 1024
         if hit_mgmt:
