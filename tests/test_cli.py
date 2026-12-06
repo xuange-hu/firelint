@@ -153,3 +153,11 @@ def test_version_flag():
     with pytest.raises(SystemExit) as excinfo:
         build_parser().parse_args(["--version"])
     assert excinfo.value.code == 0
+
+
+def test_rules_json_rejects_unknown_id_like_the_text_path(capsys):
+    """The JSON branch indexed RULES_BY_ID directly, so an unknown id escaped
+    as a KeyError traceback while the text branch exited 2. Both formats of
+    one command must agree that the input was invalid."""
+    assert main(["rules", "--rule", "FWL999", "--format", "json"]) == 2
+    assert "unknown rule" in capsys.readouterr().err

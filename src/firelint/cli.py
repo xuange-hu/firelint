@@ -54,6 +54,24 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _rule_selection(rule: str | None):
+    """Resolve --rule for the `rules` command.
+
+    Unknown ids are a usage error (exit 2), not a KeyError traceback. The
+    text path already did this; the JSON path indexed RULES_BY_ID directly,
+    so `rules --rule FWL999 --format json` dumped a stack trace while the
+    same command without --format exited cleanly. Two formats of one command
+    must not disagree about whether the input was valid.
+    """
+    if not rule:
+        return REGISTRY
+    item = RULES_BY_ID.get(rule.upper())
+    if item is None:
+        sys.stderr.write(f"firelint: unknown rule {rule!r}\n")
+        return None
+    return [item]
+
+
 def _print_rule(item) -> None:
     sys.stdout.write(f"{item.id}  {item.title}\n")
     sys.stdout.write(f"  severity: {item.severity} (score {item.score}/10)  pass: {item.stage}\n")
@@ -84,7 +102,9 @@ def main(argv: list[str] | None = None) -> int:
         if args.format == "json":
             import json
 
-            wanted = [RULES_BY_ID[args.rule]] if args.rule else REGISTRY
+            wanted = _rule_selection(args.rule)
+            if wanted is None:
+                return 2
             sys.stdout.write(json.dumps([item.__dict__ for item in wanted], indent=2) + "\n")
             return 0
         if args.rule:
