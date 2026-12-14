@@ -37,9 +37,12 @@ a bastion, in an incident-response shell, and inside your editor's agent.
 
 ## Quickstart
 
+> **Not on PyPI yet.** The commands below install the `v1` tag straight from
+> git; `pip install firelint` would 404 today.
+
 ```console
 # 1. get it (no dependencies to resolve)
-pip install git+https://github.com/xuange-hu/firelint
+pip install "firelint @ git+https://github.com/xuange-hu/firelint@v1"
 
 # 2. dump a ruleset on the target host (any one of these)
 iptables-save > rules.v4
@@ -140,10 +143,6 @@ its import path.
 
 ```console
 $ firelint demo
-> **Not on PyPI yet.** The commands below install the `v1` tag straight from
-> git; the name on PyPI is reserved but nothing is published there. `pip
-> install firelint` would 404 today.
-
 ```
 
 Runs a built-in corpus — one careless firewall, four dumps — that triggers
@@ -154,7 +153,7 @@ never drift from the rules.
 ## Design notes
 
 - **Zero dependencies is a feature, not a flex.** The audit has to run on the
-  machine being audited. `pip install firelint` pulls in nothing.
+  machine being audited. `pip install` of this package pulls in nothing.
 - **Normalized model.** Three dialects parse into one rule shape (verdict,
   proto, addresses, ports, state, interfaces); the rule engine never branches
   on syntax.
@@ -165,5 +164,3 @@ never drift from the rules.
 ## License
 
 MIT — see [LICENSE](LICENSE).
-
-```

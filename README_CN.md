@@ -34,9 +34,12 @@ firelint 是一个**运行时零依赖**的单 Python 包。它读一份规则�
 
 ## 三步跑通
 
+> **PyPI 上还没有发布。** 下面的命令直接从 git 装 `v1` 标签；现在 `pip install firelint`
+> 会 404。
+
 ```console
 # 1. 安装（无任何依赖需要解析）
-pip install git+https://github.com/xuange-hu/firelint
+pip install "firelint @ git+https://github.com/xuange-hu/firelint@v1"
 
 # 2. 在目标机上导出规则（任选其一）
 iptables-save > rules.v4
@@ -129,9 +132,6 @@ MCP 客户端配置：
 
 ```console
 $ firelint demo
-> **PyPI 上还没有发布。** 下面的命令直接从 git 装 `v1` 标签；PyPI 名字已占位，
-> 现在 `pip install firelint` 会 404。
-
 ```
 
 跑内置语料——一份粗心的防火墙、四份转储——20 条规则全部命中（42 条结论：
@@ -150,5 +150,3 @@ $ firelint demo
 ## 许可证
 
 MIT —— 见 [LICENSE](LICENSE)。
-
-```
