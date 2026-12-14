@@ -140,6 +140,10 @@ its import path.
 
 ```console
 $ firelint demo
+> **Not on PyPI yet.** The commands below install the `v1` tag straight from
+> git; the name on PyPI is reserved but nothing is published there. `pip
+> install firelint` would 404 today.
+
 ```
 
 Runs a built-in corpus — one careless firewall, four dumps — that triggers
@@ -161,3 +165,5 @@ never drift from the rules.
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+```
