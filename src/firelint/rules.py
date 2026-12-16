@@ -327,7 +327,7 @@ def pass_lines(target: Target) -> list[Finding]:
         return findings
     for chain in target.chains:
         for rule in chain.rules:
-            exposed = is_any(rule.src)
+            exposed = is_any(rule.src) or "src" in rule.negated
             findings.extend(_lines_one(target, rule, exposed))
     for line, offset, raw in target.warnings:
         findings.append(_finding(RULES_BY_ID["FWL109"], target.source, line, offset, " ".join(raw.split())[:160], "line could not be parsed as a firewall rule; this fragment of the ruleset is unaudited"))
