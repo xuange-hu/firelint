@@ -179,6 +179,9 @@ def parse_iptables(text: str, source: str = "") -> Target:
             continue
         if stripped.startswith(":"):
             body = stripped[1:].split()
+            if not body:
+                target.warnings.append((number, offset, raw))
+                continue
             name = body[0]
             policy = body[1].upper() if len(body) > 1 else ""
             chain = chain_for(name)
@@ -199,8 +202,12 @@ def parse_iptables(text: str, source: str = "") -> Target:
             continue
         if stripped.startswith("-P "):
             body = stripped.split()
+            if len(body) < 3:
+                target.warnings.append((number, offset, raw))
+                continue
             chain = chain_for(body[1])
             chain.policy = body[2].upper()
+            chain.policy_stated = True
             chain.header_raw = stripped
             chain.header_line = number
             chain.header_offset = offset
@@ -435,7 +442,8 @@ def parse_ufw(text: str, source: str = "") -> Target:
             target.meta["status"] = stripped.split(":", 1)[1].strip().lower()
             continue
         if stripped.lower().startswith("logging:"):
-            target.meta["logging"] = stripped.split(":", 1)[1].strip().lower().split()[0]
+            values = stripped.split(":", 1)[1].strip().lower().split()
+            target.meta["logging"] = values[0] if values else ""
             continue
         if stripped.lower().startswith("default:"):
             defaults_raw = stripped

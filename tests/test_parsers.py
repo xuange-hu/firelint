@@ -195,6 +195,21 @@ def test_parse_dispatch_unknown():
     assert len(target.warnings) == 1
 
 
+def test_iptables_malformed_policy_line_is_warned_not_raised():
+    target = parse_iptables("*filter\n:INPUT DROP [0:0]\n-P INPUT\nCOMMIT\n", "rules.v4")
+    assert any(raw == "-P INPUT" for _line, _offset, raw in target.warnings)
+
+
+def test_iptables_bare_colon_line_is_warned_not_raised():
+    target = parse_iptables("*filter\n:\n:INPUT DROP [0:0]\nCOMMIT\n", "rules.v4")
+    assert any(raw == ":" for _line, _offset, raw in target.warnings)
+
+
+def test_ufw_empty_logging_value_does_not_raise():
+    target = parse_ufw("Status: active\nLogging:\n", "ufw.txt")
+    assert target.meta["logging"] == ""
+
+
 # --------------------------------------------------------------------------- #
 # '!' negation and '-I' insertion semantics (2026-11-22)
 # --------------------------------------------------------------------------- #
